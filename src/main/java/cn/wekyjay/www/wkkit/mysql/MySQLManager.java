@@ -37,6 +37,7 @@ public final class MySQLManager {
     private volatile boolean ready;
     private String tablePrefix = "";
     private boolean sqlite;
+    private java.util.concurrent.ExecutorService parser;
 
     private MySQLManager() {}
 
@@ -73,6 +74,13 @@ public final class MySQLManager {
 
     private synchronized void enableDatabase(boolean useMySQL) {
         if (sessionFactory != null) return;
+        // MyBatis' default fixed parser pool otherwise survives plugin unload.
+        parser=new java.util.concurrent.ThreadPoolExecutor(1,1,0,java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.ArrayBlockingQueue<>(16),r -> {
+                Thread thread=new Thread(r,"JiuJiuTool-sql-parser");thread.setDaemon(true);
+                thread.setContextClassLoader(org.bukkit.Bukkit.class.getClassLoader());return thread;
+            },new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
+        com.baomidou.mybatisplus.extension.parser.JsqlParserGlobal.setExecutorService(parser);
         WkKit plugin = WkKit.getWkKit();
         sqlite = !useMySQL;
         plugin.getLogger().info(LangConfigLoader.getString("MYSQL_CONNECTING"));
@@ -329,6 +337,10 @@ public final class MySQLManager {
         ready = false;
         sessionFactory = null;
         try { Druid.shutdown(); } catch (Exception ignored) {}
+        stopParser();
         WkKit.getWkKit().getLogger().info(LangConfigLoader.getString("MYSQL_SHUTDOWN"));
+    }
+    public void stopParser() {
+        if(parser!=null) {parser.shutdownNow();parser=null;}
     }
 }

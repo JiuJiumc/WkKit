@@ -29,9 +29,17 @@ public final class SessionListener implements Listener {
         }),40);
     }
     @EventHandler public void quit(PlayerQuitEvent e) {EditKit.PAGE_REQUESTS.remove(e.getPlayer().getUniqueId());EditorInput.clear(e.getPlayer().getUniqueId());}
-    public static boolean managed(Inventory inv) {if(inv==null) return false;var h=inv.getHolder();return h instanceof MailHolder || h instanceof MenuHolder || h instanceof KitPreviewHolder || h instanceof EditKitHolder || h instanceof EditKitMainHolder || h instanceof EditKitGroupHolder || h instanceof EditKitItemHolder;}
+    public static boolean managed(Inventory inv) {if(inv==null) return false;var h=inv.getHolder();return h!=null && h.getClass().getName().startsWith("cn.wekyjay.www.wkkit.invholder.");}
+    @EventHandler(priority=EventPriority.LOWEST) public void open(InventoryOpenEvent e) {
+        if(managed(e.getInventory()) && (WkKit.getWkKit().reloading() || stale(e.getInventory()))) e.setCancelled(true);
+    }
+    @EventHandler(priority=EventPriority.LOWEST) public void click(InventoryClickEvent e) {
+        if(managed(e.getInventory()) && (WkKit.getWkKit().reloading() || stale(e.getInventory()))) e.setCancelled(true);
+    }
+    private static boolean stale(Inventory inv) {return inv.getHolder().getClass().getClassLoader()!=SessionListener.class.getClassLoader();}
     @EventHandler(priority=EventPriority.HIGHEST) public void drag(InventoryDragEvent e) {
         if(managed(e.getInventory()) || e.getView().getTitle().equals(EditGUI.getEditGUI().getTitile())) {
+            if(WkKit.getWkKit().reloading() || managed(e.getInventory()) && stale(e.getInventory())) {e.setCancelled(true);return;}
             if(e.getInventory().getHolder() instanceof EditKitItemHolder && ((Player)e.getWhoClicked()).isOp() && e.getRawSlots().stream().allMatch(i -> i<36)) return;
             e.setCancelled(true);
         }

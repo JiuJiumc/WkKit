@@ -452,6 +452,7 @@ public class EditKit implements Listener {
 
     @EventHandler
     public void onInvClick(InventoryClickEvent e) {
+        if(WkKit.getWkKit().reloading()) return;
         if(!city.jiujiu.tool.kit.SessionListener.managed(e.getInventory())) return;
         if(!e.getWhoClicked().isOp()) {e.setCancelled(true);return;}
         if(e.getInventory().getHolder() instanceof EditKitItemHolder) {

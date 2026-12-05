@@ -25,7 +25,7 @@ public final class EditorInput implements Listener {
         TaskScheduler.player(e.getPlayer(),() -> WkKit.getWkKit().forPlayer(e.getPlayer(),"editor-input",() -> {if(SESSIONS.getIfPresent(id)!=session) return; accept(e.getPlayer(),session,input);}),1);
     }
     private static void accept(Player p,Session s,String text) {
-        if(!p.isOp() || !WkKit.getWkKit().kitReady()) {clear(p.getUniqueId());return;}
+        if(!p.isOp() || !WkKit.getWkKit().kitReady() || WkKit.getWkKit().reloading()) {clear(p.getUniqueId());return;}
         if(text.equalsIgnoreCase("Cancel") || (s.remove() || !s.kind().equals("flag")) && text.equalsIgnoreCase("N") && s.stage()==0) {clear(p.getUniqueId());p.sendMessage("§e已取消");return;}
         try {
             if(s.kind().equals("delete")) {if(!text.equalsIgnoreCase("Y")) throw new IllegalArgumentException("请输入Y或N");clear(p.getUniqueId());PlayerCommands.performCommand(p,"kit delete "+s.kit());return;}

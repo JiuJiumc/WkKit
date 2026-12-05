@@ -1,6 +1,6 @@
 plugins { id 'java' }
 group = 'city.jiujiu'
-version = '1.1.0-kits-test2'
+version = '1.1.0-kits-test3'
 repositories {
     mavenCentral()
     maven { url = 'https://libraries.minecraft.net'; content { includeGroup 'com.mojang' } }
@@ -13,6 +13,7 @@ dependencies {
     compileOnly 'dev.folia:folia-api:26.2.build.7-beta'
     compileOnly 'me.clip:placeholderapi:2.12.3'
     compileOnly files('libraries/VaultAPI-1.7.1.jar')
+    compileOnly files('libraries/PlugManX-3.2.1.jar')
 
     implementation 'com.cronutils:cron-utils:9.2.1'
     implementation 'com.alibaba:druid:1.2.28'

@@ -4,7 +4,7 @@ main: cn.wekyjay.www.wkkit.WkKit
 api-version: '26.2'
 folia-supported: true
 authors: [JiuJiu, WekyJay]
-softdepend: [PlaceholderAPI, Vault, MythicMobs, ItemsAdder]
+softdepend: [PlaceholderAPI, Vault, MythicMobs, ItemsAdder, PlugManX]
 commands:
   hat:
     description: 交换主手物品与头饰

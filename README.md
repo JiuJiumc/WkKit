@@ -1,6 +1,6 @@
 # JiuJiuTool：WkKit集成测试线
 
-版本：1.1.0-kits-test2。目标：Java 25 / Folia、Shiroha 26.2 API build 7。仅供本机测试；GUI经用户同意临时沿用原版。
+版本：1.1.0-kits-test3。目标：Java 25 / Folia、Shiroha 26.2 API build 7。仅供本机测试；GUI经用户同意临时沿用原版。
 
 ## 来源与范围
 
@@ -13,6 +13,8 @@
 安装JDK25并联网：Windows `gradlew.bat clean build`；Linux/macOS `bash gradlew clean build`。Gradle Wrapper 9.7.1。输出 `build/libs/JiuJiuTool.jar`。不要安装名为WkKit的第二份插件。
 
 `libraries/VaultAPI-1.7.1.jar`仅作为Vault公开接口编译依赖，不会打入成品，也不是要安装的Vault插件。MythicMobs签名源码在libraries/mythic-api-signatures，仅编译主源码，不打入成品；运行时须使用真实MythicMobs5公开API。可选依赖为Vault及经济服务、PlaceholderAPI、MythicMobs，对应功能须实际配置。
+
+`libraries/PlugManX-3.2.1.jar`为未经修改的MIT许可编译输入，SHA256 660a48c5975ab1eae67a9273e8eb0fdb607f34d7644730e51041d3f8bdfedcf2；compileOnly，不打入成品。运行时使用服务器已有PlugManX，不新增第二个插件JAR。
 
 NBT-API 2.16.1的58份Java源码在libraries/nbt-source，遵守该目录MIT许可。原始Maven sources输入SHA256：F496FDCBCFE93B015B8DA6D9C37A7B3BEA0F51B0FB2EF336EF671567290A8D86。只在源码层更换包名并去除遥测/联网更新任务，经javac编译，不修改、注入或重定位输入字节码。其他运行库由Gradle正常解析并打包。
 
@@ -27,6 +29,14 @@ NBT-API 2.16.1的58份Java源码在libraries/nbt-source，遵守该目录MIT许�
 /kit cdk create <1..1000> <礼包ID,礼包ID> <批次>；verify <码>；exchange <码>；export <批次>。兑换事务将全部礼包入邮箱，需/kit mail领取实体后右键拆包。
 /kit pending检查未决凭据；/kit resolve <玩家> <精确凭据UUID> confirmed仅在人工核对背包、金币、命令实际结果后解除锁，不补发。
 /kit diagnostics deep检查物品与标签、编辑页构建和次数初始化，不代表真人GUI验收。
+
+## PlugMan热重载
+
+已针对PlugManX3.2.1与Shiroha/Folia26.2实现单插件热重载。游戏内 `/plugman reload JiuJiuTool`，控制台 `plugman reload JiuJiuTool`；支持plm及实际注册的命名空间别名。unload、disable、restart走同样的异步收尾，load/enable由PlugMan负责。普通玩家仍受PlugMan原权限控制。
+
+先暂停新礼包业务，等待已接收的领取与外部命令结果落盘，取消编辑输入/分页请求，再在每个玩家的实体线程关闭本插件页面；不关闭无关插件菜单。IO屏障完成后执行原PlugMan命令，不阻塞区域线程等待收尾。15秒超时取消卸载并恢复业务，不强行卸载未收尾操作。建议按单插件命令更新；批量/第三方直接调用卸载API没有命令上下文，卸载钩子会拒绝绕过收尾。
+
+Paper BasicCommand的回调适配仅使用Brigadier公开builder/addChild与读取已核对的公开节点字段，卸载时恢复回调；没有修改PlugMan源码/JAR、类文件、字节码或调度器。PlugMan3.2.1缺少钩子移除API，清理其注册表自身条目；Folia26.2帮助缓存清理仅移除本插件命令引用。依赖版本改变须重新验证这些契约。SQL解析使用自行管理的单线程有界池并在卸载时关闭；JDBC驱动随卸载注销。
 
 ## 安全范围
 

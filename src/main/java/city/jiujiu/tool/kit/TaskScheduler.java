@@ -22,7 +22,8 @@ public final class TaskScheduler {
         catch (ClassNotFoundException e) { folia = false; }
         closing.set(false);
         io = new ThreadPoolExecutor(1,1,0,TimeUnit.SECONDS,new ArrayBlockingQueue<>(256),r -> {
-            Thread t=new Thread(r,"JiuJiuTool-kits-io"); t.setDaemon(true); return t;
+            Thread t=new Thread(r,"JiuJiuTool-kits-io"); t.setDaemon(true);
+            t.setContextClassLoader(Bukkit.class.getClassLoader()); return t;
         },new ThreadPoolExecutor.AbortPolicy());
     }
     public static boolean isFolia() { return folia; }
@@ -55,6 +56,7 @@ public final class TaskScheduler {
         else Bukkit.getScheduler().runTaskLater(plugin,action,Math.max(1,ticks));
     }
     public static int queued() { return io==null ? 0 : io.getQueue().size(); }
+    public static boolean ioIdle() { return io==null || io.getActiveCount()==0 && io.getQueue().isEmpty(); }
     public static void close() {
         closing.set(true);
         if (folia) { Bukkit.getGlobalRegionScheduler().cancelTasks(plugin); Bukkit.getAsyncScheduler().cancelTasks(plugin); }

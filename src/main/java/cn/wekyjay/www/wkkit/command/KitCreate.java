@@ -26,7 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class KitCreate {
-	static WkKit wk = WkKit.getWkKit();		
+	private final WkKit wk = WkKit.getWkKit();
 
 	public Boolean onCommand(CommandSender sender, String[] args) {
 		if(args.length < 2) {

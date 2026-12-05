@@ -20,7 +20,7 @@ import java.util.Arrays;
 import java.util.Objects;
 
 public class KitGive {
-	static WkKit wk = WkKit.getWkKit();// 调用主类实例		
+	private final WkKit wk = WkKit.getWkKit();
 
     public Boolean onCommand(CommandSender sender,Command command,String label,String[] args) {return wk.backend().handle(sender,args);}
 	public void ExcutionMode(CommandSender sender,Player player, Kit kit, String mode) {

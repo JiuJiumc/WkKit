@@ -18,6 +18,8 @@ public final class PlayerOperations {
     public PlayerOperations(PlayerSnapshot snapshots,OperationStore store) { this.snapshots=snapshots; this.store=store; }
     private boolean paused;
     public synchronized boolean pause() {if(paused || count.get()!=0) return false;paused=true;return true;}
+    /** Reject new actions immediately, then allow existing receipts to finish asynchronously. */
+    public synchronized boolean quiesce() {if(paused) return false;paused=true;return true;}
     public synchronized void resume() {paused=false;}
     public synchronized void execute(Player player,String operation,Runnable work) {
         UUID id=player.getUniqueId(); String name=player.getName();

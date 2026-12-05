@@ -23,7 +23,7 @@ import java.util.List;
 
 public class KitMail{
 
-	static WkKit wk = WkKit.getWkKit();// 调用主类实例	
+	private final WkKit wk = WkKit.getWkKit();
 
 	public void onCommand(CommandSender sender, Command command, String label, String[] args) {
 		Player p = (Player) sender;

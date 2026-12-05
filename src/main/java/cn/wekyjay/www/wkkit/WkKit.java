@@ -35,6 +35,8 @@ public final class WkKit extends ToolPlugin {
     private PlayerOperations operations;
     private OperationStore operationStore;
     private BackendCommands backend;
+    private city.jiujiu.tool.kit.HotReload hotReload;
+    public boolean reloading() { return hotReload!=null && hotReload.preparing(); }
     public BackendCommands backend() { return backend; }
     public PlayerOperations operations() { return operations; }
     public OperationStore operationStore() { return operationStore; }
@@ -65,6 +67,10 @@ public final class WkKit extends ToolPlugin {
     }
     @Override public void onEnable() {
         instance=this; TaskScheduler.init(this); super.onEnable();
+        hotReload=new city.jiujiu.tool.kit.HotReload(this);
+        getServer().getPluginManager().registerEvents(hotReload,this);
+        // Paper creates BasicCommand wrappers after plugin enable during a cold start.
+        TaskScheduler.runTask(() -> {hotReload.install();city.jiujiu.tool.kit.HelpCleanup.refresh(this);});
         saveKitResource("config.yml",false); reloadKitConfig();
         for (String name:new String[]{"player.yml","maildata.yml","CDK.yml","Menus/ExampleMenu.yml","Kits/ExampleKits.yml","Menus/JiuJiuTest.yml","Kits/JiuJiuTest.yml","Language/zh_CN.yml","Language/zh_TW.yml","Language/zh_HK.yml","Language/en_US.yml","Language/ja_JP.yml","Language/ko_KR.yml"}) saveKitResource(name,false);
         playerConfigFile=new File(getKitDataFolder(),"player.yml"); playerMailConfigFile=new File(getKitDataFolder(),"maildata.yml"); CDKConfigFile=new File(getKitDataFolder(),"CDK.yml");
@@ -75,10 +81,11 @@ public final class WkKit extends ToolPlugin {
         playerData=new PlayerData_Yaml(); cdkData=new CdkData_Yaml();
         var delegate=new KitCommand();
         getCommand("wkkit").setExecutor((sender,command,label,args) -> {
-            if (!kitReady) { sender.sendMessage("§e礼包服务正在初始化，请稍后再试。"); return true; }
+            if (!kitReady || reloading()) { sender.sendMessage("§e礼包服务正在初始化或重载，请稍后再试。"); return true; }
             String[] arguments=args.length==0 && sender instanceof Player ? new String[]{"open",getKitConfig().getString("Setting.DefaultMenu","Menu1")} : args.length==0 ? new String[]{"help"} : args.clone();
             Runnable execute=() -> delegate.onCommand(sender,command,label,arguments);
             Runnable route=() -> {
+                if(reloading()) return;
                 if(backend.handle(sender,arguments)) return;
                 if(sender instanceof Player p) forPlayer(p,"command:"+arguments[0],execute); else execute.run();
             };
@@ -116,6 +123,8 @@ public final class WkKit extends ToolPlugin {
     public void enableAntiShutDown() { /* durable storage replaces full-config heartbeat writes */ }
     @Override public void onDisable() {
         kitReady=false;
+        if(hotReload!=null) {hotReload.close();hotReload=null;}
+        city.jiujiu.tool.kit.HelpCleanup.remove(this);
         if (papi!=null) { papi.unregister(); papi=null; }
         HandlerList.unregisterAll((org.bukkit.plugin.Plugin)this); TaskScheduler.close(); YamlSaveQueue.flush();
         KitCache.close(); city.jiujiu.tool.kit.EditorInput.close(); EditKit.PAGE_REQUESTS.clear();
@@ -125,6 +134,12 @@ public final class WkKit extends ToolPlugin {
         if(backend!=null) backend.clear();
         VaultHooker.clear();
         if (MySQLManager.get().isReady()) MySQLManager.get().shutdown();
+        else MySQLManager.get().stopParser();
+        // DriverManager lives outside the plugin loader. Closing the pool alone does not remove drivers.
+        java.sql.DriverManager.drivers().filter(d -> d.getClass().getClassLoader()==getClass().getClassLoader()).forEach(d -> {
+            try {java.sql.DriverManager.deregisterDriver(d);} catch(java.sql.SQLException e) {getLogger().warning("JDBC驱动清理失败："+e.getMessage());}
+        });
+        operations=null;backend=null;playerData=null;cdkData=null;operationStore=null;
         super.onDisable(); instance=null;
     }
 }
