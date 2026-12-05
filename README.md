@@ -1,6 +1,6 @@
 # JiuJiuTool：WkKit集成测试线
 
-版本：1.1.0-kits-test1。目标：Java 25 / Folia、Shiroha 26.2 API build 7。仅供本机测试；GUI经用户同意临时沿用原版。
+版本：1.1.0-kits-test2。目标：Java 25 / Folia、Shiroha 26.2 API build 7。仅供本机测试；GUI经用户同意临时沿用原版。
 
 ## 来源与范围
 
