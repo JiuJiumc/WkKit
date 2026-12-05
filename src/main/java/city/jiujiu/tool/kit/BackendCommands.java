@@ -30,7 +30,7 @@ public final class BackendCommands {
         else TaskScheduler.runTask(() -> {sender.sendMessage(text);plugin.getLogger().info(org.bukkit.ChatColor.stripColor(text));});
     }
     private boolean async(CommandSender sender,Checked action) {
-        try { TaskScheduler.runTaskAsynchronously(() -> { try { action.run(); } catch(Exception e) { tell(sender,"§c操作未完成：请检查参数、容量和后台日志。"); plugin.getLogger().log(java.util.logging.Level.WARNING,"礼包后台操作未完成",e); } }); return true; }
+        try { TaskScheduler.runTaskAsynchronously(() -> { try { action.run(); } catch(MailTransactions.RedemptionRejected e) { tell(sender,"§e"+e.getMessage()); } catch(Exception e) { tell(sender,"§c操作未完成：请检查参数、容量和后台日志。"); plugin.getLogger().log(java.util.logging.Level.WARNING,"礼包后台操作未完成",e); } }); return true; }
         catch(RuntimeException e) { tell(sender,"§e礼包队列已满，请稍后重试。"); return false; }
     }
     @FunctionalInterface private interface Checked { void run() throws Exception; }

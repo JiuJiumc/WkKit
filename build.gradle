@@ -1,6 +1,6 @@
 plugins { id 'java' }
 group = 'city.jiujiu'
-version = '1.1.0-kits-test1'
+version = '1.1.0-kits-test2'
 repositories {
     mavenCentral()
     maven { url = 'https://libraries.minecraft.net'; content { includeGroup 'com.mojang' } }
@@ -26,7 +26,10 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.compilerArgs.add('-proc:none') }
-processResources { filesMatching('plugin.yml') { expand(version: project.version) } }
+processResources {
+    inputs.property('pluginVersion', project.version)
+    filesMatching('plugin.yml') { expand(version: project.version) }
+}
 def embeddedFiles = configurations.runtimeClasspath.files.collect { file -> file.isDirectory() ? file : zipTree(file) }
 jar {
     archiveFileName = 'JiuJiuTool.jar'

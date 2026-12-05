@@ -191,7 +191,12 @@ public class KitConfigLoader{
 	 */
 	public  FileConfiguration getConfigWithPath(String path) {
 		String filename = getContainsFilename(path);
-		return fileConfigMap.get(filename);
+		// A new optional property belongs to the file already containing its kit.
+		// contains(path) alone cannot locate fields that the editor is adding for the first time.
+		if (filename == null && path.contains(".")) {
+			filename = getContainsFilename(path.substring(0, path.indexOf('.')));
+		}
+		return filename == null ? null : fileConfigMap.get(filename);
 	}
 	
 	/**
