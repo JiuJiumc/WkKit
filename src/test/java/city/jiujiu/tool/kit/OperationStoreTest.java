@@ -1,0 +1,79 @@
+package city.jiujiu.tool.kit;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Path;
+import java.sql.*;
+import java.util.*;
+import java.util.concurrent.*;
+import static org.junit.jupiter.api.Assertions.*;
+class OperationStoreTest {
+ @TempDir Path temp;String url;OperationStore store;
+ @BeforeEach void setup() throws Exception {
+    Class.forName("org.sqlite.JDBC");url="jdbc:sqlite:"+temp.resolve("test.db");store=new OperationStore("test_",() -> DriverManager.getConnection(url));store.initialize();
+    try(var c=store.connection();var s=c.createStatement()) {
+        s.executeUpdate("CREATE TABLE test_player(player TEXT,kitname TEXT,data TEXT,time INTEGER,UNIQUE(player,kitname))");
+        s.executeUpdate("CREATE TABLE test_maildata(player TEXT,kitname TEXT,num INTEGER NOT NULL,UNIQUE(player,kitname))");
+        s.executeUpdate("CREATE TABLE test_cdk(cdk TEXT PRIMARY KEY,kits TEXT,status TEXT)");
+    }
+ }
+ void sql(String sql) throws Exception {try(var c=store.connection();var s=c.createStatement()) {s.executeUpdate(sql);}}
+ int number(String sql) throws Exception {try(var c=store.connection();var s=c.createStatement();var r=s.executeQuery(sql)) {return r.next() ? r.getInt(1) : 0;}}
+ @Test void snapshotTimestampPreservesRemainingTimes() throws Exception {
+    sql("INSERT INTO test_player VALUES ('Alice','daily','true',2)");var op=store.prepare("Alice","get");var data=new PlayerSnapshot();data.install(op.state());data.setKitData("Alice","daily","2030-01-01 00:00:00");store.finish(op,op.state().changes(),true);
+    assertEquals(2,number("SELECT time FROM test_player WHERE player='Alice'"));
+ }
+ @Test void creditDuringClaimUsesDeltaAndFinishIsIdempotent() throws Exception {
+    sql("INSERT INTO test_maildata VALUES ('Alice','kit',10)");var op=store.prepare("Alice","mail");var data=new PlayerSnapshot();data.install(op.state());data.setMailNum("Alice","kit",7);
+    try(var c=store.connection()) {MailTransactions.add(c,"test_",true,"Alice","kit",5);}
+    var changes=op.state().changes();store.finish(op,changes,true);store.finish(op,changes,true);
+    assertEquals(12,number("SELECT num FROM test_maildata"));assertTrue(store.pending().isEmpty());
+ }
+ @Test void failureAndRestartNeverAutomaticallyReissue() throws Exception {
+    var op=store.prepare("Alice","get");store.finish(op,new PlayerSnapshot.Changes("Alice",Map.of("kit",new PlayerSnapshot.Claim("false",0)),Map.of()),false);
+    var reopened=new OperationStore("test_",() -> DriverManager.getConnection(url));assertEquals(1,reopened.pending().size());assertThrows(SQLException.class,() -> reopened.prepare("Alice","retry"));
+    assertFalse(reopened.resolve("Alice",UUID.randomUUID().toString()));assertTrue(reopened.resolve("Alice",op.receipt()));assertEquals(0,number("SELECT time FROM test_player"));
+ }
+ @Test void concurrentDoubleFinishCommitsOnlyOnce() throws Exception {
+    sql("INSERT INTO test_maildata VALUES ('Alice','kit',10)");var op=store.prepare("Alice","mail");var delta=new PlayerSnapshot.Changes("Alice",Map.of(),Map.of("kit",-3));
+    try(var pool=Executors.newFixedThreadPool(2)) {var a=pool.submit(() -> {store.finish(op,delta,true);return true;});var b=pool.submit(() -> {store.finish(op,delta,true);return true;});assertTrue(a.get(5,TimeUnit.SECONDS));assertTrue(b.get(5,TimeUnit.SECONDS));}
+    assertEquals(7,number("SELECT num FROM test_maildata"));
+ }
+ @Test void rejectedNegativeBalanceKeepsReceiptAndRollsBackClaim() throws Exception {
+    var op=store.prepare("Alice","mail");assertThrows(SQLException.class,() -> store.finish(op,new PlayerSnapshot.Changes("Alice",Map.of("kit",new PlayerSnapshot.Claim("false",0)),Map.of("kit",-1)),true));
+    assertEquals(0,number("SELECT COUNT(*) FROM test_player"));assertEquals(1,store.pending().size());
+ }
+ @Test void cdkRedemptionAndMailAreAtomicAndSingleUse() throws Exception {
+    sql("INSERT INTO test_cdk VALUES ('CODE','kit','Available')");
+    try(var c=store.connection()) {c.setAutoCommit(false);MailTransactions.redeem(c,"test_",true,"CODE","Alice",Set.of("kit"));c.commit();}
+    try(var c=store.connection()) {c.setAutoCommit(false);assertThrows(SQLException.class,() -> MailTransactions.redeem(c,"test_",true,"CODE","Bob",Set.of("kit")));c.rollback();}
+    assertEquals(1,number("SELECT SUM(num) FROM test_maildata"));
+ }
+ @Test void overflowRollsBackCdkNuclearization() throws Exception {
+    sql("INSERT INTO test_cdk VALUES ('CODE','kit','Available')");sql("INSERT INTO test_maildata VALUES ('Alice','kit',60000)");
+    try(var c=store.connection()) {c.setAutoCommit(false);assertThrows(SQLException.class,() -> MailTransactions.redeem(c,"test_",true,"CODE","Alice",Set.of("kit")));c.rollback();}
+    assertEquals(1,number("SELECT COUNT(*) FROM test_cdk WHERE status='Available'"));assertEquals(60000,number("SELECT num FROM test_maildata"));
+ }
+ @Test void concurrentCdkClaimCreditsExactlyOnePlayer() throws Exception {
+    sql("INSERT INTO test_cdk VALUES ('RACE','kit','Available')");var start=new CountDownLatch(1);
+    try(var pool=Executors.newFixedThreadPool(2)) {
+        List<Future<Boolean>> results=new ArrayList<>();
+        for(String name:List.of("Alice","Bob")) results.add(pool.submit(() -> {
+            start.await();try(var c=store.connection()) {c.setAutoCommit(false);try {MailTransactions.redeem(c,"test_",true,"RACE",name,Set.of("kit"));c.commit();return true;}catch(SQLException expected) {c.rollback();return false;}}
+        }));
+        start.countDown();int successes=0;for(var result:results) if(result.get(5,TimeUnit.SECONDS)) successes++;assertEquals(1,successes);
+    }
+    assertEquals(1,number("SELECT SUM(num) FROM test_maildata"));assertEquals(0,number("SELECT COUNT(*) FROM test_cdk WHERE status='Available'"));
+ }
+ @Test void mismatchedReceiptCannotChangeOtherPlayer() throws Exception {
+    var op=store.prepare("Alice","mail");assertThrows(SQLException.class,() -> store.finish(op,new PlayerSnapshot.Changes("Bob",Map.of(),Map.of("kit",5)),true));assertEquals(0,number("SELECT COUNT(*) FROM test_maildata"));
+ }
+ @Test void recordBoundRejectsOversizedPlayerWithoutLeakingPreparedLock() throws Exception {
+    try(var c=store.connection();var s=c.prepareStatement("INSERT INTO test_player VALUES ('Alice',?,'true',1)")) {c.setAutoCommit(false);for(int i=0;i<4097;i++) {s.setString(1,"kit"+i);s.addBatch();}s.executeBatch();c.commit();}
+    assertThrows(SQLException.class,() -> store.prepare("Alice","view"));assertTrue(store.pending().isEmpty());
+ }
+ @Test void tenThousandDetachedOperationsDoNotAccumulatePlayerState() throws Exception {
+    PlayerSnapshot snapshots=new PlayerSnapshot();
+    for(int i=0;i<10000;i++) {var state=new PlayerSnapshot.State("Player"+i);snapshots.install(state);snapshots.setKitToFile(state.player,"kit","true",2);snapshots.remove(state.player,state);}
+    assertEquals(0,snapshots.size());
+ }
+}

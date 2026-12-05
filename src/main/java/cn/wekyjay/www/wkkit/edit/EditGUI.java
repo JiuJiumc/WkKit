@@ -23,6 +23,7 @@ public class EditGUI implements Listener{
 	private static EditGUI instance = null;
 	
 
+	public static void clear() {instance=null;}
 	private EditGUI() {
 		titile = LangConfigLoader.getString("EDIT_TITLE");
 		inv = Bukkit.createInventory(null, 3*9, titile);
@@ -70,7 +71,9 @@ public class EditGUI implements Listener{
 	 * @return
 	 */
 	public Inventory getEditInv() {
-		return inv;
+		Inventory copy=Bukkit.createInventory(null,inv.getSize(),titile);
+        copy.setContents(java.util.Arrays.stream(inv.getContents()).map(i -> i==null ? null : i.clone()).toArray(ItemStack[]::new));
+        return copy;
 	}
 
 	@EventHandler
