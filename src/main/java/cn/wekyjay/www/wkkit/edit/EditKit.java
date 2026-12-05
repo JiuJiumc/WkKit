@@ -66,7 +66,7 @@ public class EditKit implements Listener {
         //添加物品到itemlist
 
         for(String kitGroupName : KitGroupManager.getGroups()) {
-            ItemStack item = new ItemEditer(new ItemStack(Material.BOOK)).setDisplayName(kitGroupName).getItemStack();
+            ItemStack item = new ItemEditer(new ItemStack(Material.BOOK)).setDisplayName(city.jiujiu.tool.kit.EditorText.group(kitGroupName)).getItemStack();
             NBT.modify(item, nbti->{
             nbti.setString("wkkit", kitGroupName);
             });
@@ -184,7 +184,7 @@ public class EditKit implements Listener {
         for (int slot = 45; slot < 54; slot++) inv.setItem(slot, pane);
         for (int i = 0; i < groups.size() && i < 45; i++) {
             String name = groups.get(i).getName();
-            ItemStack item = new ItemEditer(new ItemStack(Material.BOOK)).setDisplayName(name).getItemStack();
+            ItemStack item = new ItemEditer(new ItemStack(Material.BOOK)).setDisplayName(city.jiujiu.tool.kit.EditorText.group(name)).getItemStack();
             NBT.modify(item, nbt -> { nbt.setString("wkkit", name); });
             inv.setItem(i, item);
         }
@@ -196,7 +196,7 @@ public class EditKit implements Listener {
     }
 
     private static Inventory buildDatabaseGroup(String group, List<KitRecord> kits, int page, long pages) {
-        String title = LangConfigLoader.getString("EDIT_KIT_GROUP_TITLE") + " - " + group;
+        String title = LangConfigLoader.getString("EDIT_KIT_GROUP_TITLE") + " - " + city.jiujiu.tool.kit.EditorText.group(group);
         if (pages > 1) title += " - " + WKTool.replacePlaceholder("page", String.valueOf(page), LangConfigLoader.getString("GUI_PAGETITLE"));
         Inventory inv = Bukkit.createInventory(new EditKitGroupHolder(), 54, title);
         List<Integer> slots = Arrays.asList(10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43);
@@ -249,7 +249,7 @@ public class EditKit implements Listener {
         List<String> kitsname = KitGroupManager.getGroupKits(groupname);
         int kitnum = kitsname.size();
         List<ItemStack> itemlist = new ArrayList<>();
-        String title = LangConfigLoader.getString("EDIT_KIT_GROUP_TITLE") + " - " + groupname;
+        String title = LangConfigLoader.getString("EDIT_KIT_GROUP_TITLE") + " - " + city.jiujiu.tool.kit.EditorText.group(groupname);
         List<Integer> slot = Arrays.asList(10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43);
         //判断可创建的gui个数
         int guinum = 0;
@@ -335,7 +335,7 @@ public class EditKit implements Listener {
      */
     public Inventory editKit(String kitname) {
         Kit kit = Kit.getKit(kitname);
-        Inventory kitinv = Bukkit.createInventory(new EditKitHolder(), 5*9, LangConfigLoader.getString("EDIT_KIT_TITLE") + " - " + kitname);
+        Inventory kitinv = Bukkit.createInventory(new EditKitHolder(), 5*9, LangConfigLoader.getString("EDIT_KIT_TITLE") + " - " + Kit.getKit(kitname).getDisplayName());
         List<Integer> slot = Arrays.asList(0,2,3,5,6,8,13,22,31,40);
         List<Integer> hasflags = Arrays.asList(14,15,16,17,23,24,25,26,32,33,34,35,41,42,43,44);
         List<Integer> nonflags = Arrays.asList(9,10,11,12,18,19,20,21,27,28,29,30,36,37,38,39);
@@ -389,12 +389,8 @@ public class EditKit implements Listener {
                 if (hascount >= hasflags.size()) continue;
                 ItemStack is = new ItemStack(Material.NAME_TAG); // 可能会报错
                 ItemMeta im = is.getItemMeta();
-                im.setDisplayName("§e§l[√]§f§l " + key);
-                if(obj instanceof String)im.setLore(Arrays.asList((String)obj));
-                if(obj instanceof Integer) im.setLore(Arrays.asList(String.valueOf((int)obj)));
-                if(obj instanceof Boolean) im.setLore(Arrays.asList(String.valueOf((boolean) obj)));
-                if(obj instanceof List) im.setLore((List<String>)obj);
-                if(obj instanceof ItemStack[]) im.setLore(Arrays.asList(LangConfigLoader.getString("EDIT_CLICK_EDIT")));
+                im.setDisplayName("§a§l[已设置] §f" + city.jiujiu.tool.kit.EditorText.name(key));
+                im.setLore(city.jiujiu.tool.kit.EditorText.lore(key,obj));
                 is.setItemMeta(im);
                 NBT.modify(is, nbt -> {
                     nbt.setString("wkkit", key);
@@ -405,7 +401,8 @@ public class EditKit implements Listener {
                 if (noncount >= nonflags.size()) continue;
                 ItemStack is = new ItemStack(Material.NAME_TAG); // 可能会报错
                 ItemMeta im = is.getItemMeta();
-                im.setDisplayName("§e§l[§a§l+§e§l]§f§l " + key);
+                im.setDisplayName("§e§l[添加] §f" + city.jiujiu.tool.kit.EditorText.name(key));
+                im.setLore(city.jiujiu.tool.kit.EditorText.lore(key,null));
                 is.setItemMeta(im);
                 NBT.modify(is, nbt -> {
                     nbt.setString("wkkit", key);
@@ -424,7 +421,7 @@ public class EditKit implements Listener {
      */
     public Inventory editKitItem(String kitname) {
         Kit kit = Kit.getKit(kitname);
-        Inventory kitinv = Bukkit.createInventory(new EditKitItemHolder(), 5*9, LangConfigLoader.getString("EDIT_KIT_ITEM_TITLE") + " - " + kitname);
+        Inventory kitinv = Bukkit.createInventory(new EditKitItemHolder(), 5*9, LangConfigLoader.getString("EDIT_KIT_ITEM_TITLE") + " - " + Kit.getKit(kitname).getDisplayName());
         // 填充物品
         kitinv.addItem(kit.getItemStacks());
         for(int i = 36; i < 45; i++) {

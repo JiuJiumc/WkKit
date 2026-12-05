@@ -33,7 +33,7 @@ public class KitCommand implements CommandExecutor{
 		/*指令帮助中心*/
 		try {
 			if(args.length <= 0 && sender.isOp() || args[0].equalsIgnoreCase("help") && sender.isOp()){
-				sender.sendMessage("§a━━━━━━━━━━━━ WkKit Command ━━━━━━━━━━━━");
+				sender.sendMessage(LangConfigLoader.getString("HELP_TITLE"));
 				sender.sendMessage(LangConfigLoader.getString("Commands.PS"));
 				sender.sendMessage(LangConfigLoader.getString("Commands.help"));
 				sender.sendMessage(LangConfigLoader.getString("Commands.edit"));
@@ -61,7 +61,7 @@ public class KitCommand implements CommandExecutor{
 				return true;
 			}
 			else if(!sender.isOp() && args[0].equalsIgnoreCase("help")){
-				sender.sendMessage("§a━━━━━━━━━━━━ WkKit Command ━━━━━━━━━━━━");
+				sender.sendMessage(LangConfigLoader.getString("HELP_TITLE"));
 				sender.sendMessage(LangConfigLoader.getString("Commands.mail"));
 				sender.sendMessage(LangConfigLoader.getString("Commands.open"));
 				sender.sendMessage(LangConfigLoader.getString("Commands.get"));

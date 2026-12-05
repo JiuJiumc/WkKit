@@ -6,7 +6,7 @@ Menu1:
    Slots:
       Default: 
          id: 'SLIME_BALL'
-         name: 'Spilt Line'
+         name: '§8分隔栏'
          lore: 
          - '§8| 请不要点我'
          slot: 0-8,45-53
@@ -24,7 +24,7 @@ Menu2:
          id: 'PAPER'
          # 模型数据值，使用IA时即可看到效果 支持版本1.14+
          custommodeldata: 10004
-         name: 'Spilt Line'
+         name: '§8分隔栏'
          lore: ''
          slot: 0-8,45-53
       DailyKit:
@@ -62,7 +62,7 @@ Menu3:
    Slots:
       Default: 
          id: 'SLIME_BALL'
-         name: 'Spilt Line'
+         name: '§8分隔栏'
          lore: ''
          slot: 0-8,45-53
       # 领取按钮，如果没添加则无法领取

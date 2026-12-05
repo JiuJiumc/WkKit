@@ -1,7 +1,7 @@
 # Cron表达式生成器：http://cron.ciding.cc/
 NCKit:
   # 礼包的展示名
-  Name: '§e新人礼包'
+  Name: '§e基础示例礼包'
   # 礼包的展示图标
   Icon: 'CHEST'
   # 指令可选择CMD、OP,不填则为该玩家自己发送
@@ -11,7 +11,7 @@ NCKit:
      - 'OP:give {player} apple'
      - 'give {player} apple'
   Lore:
-     - '§b| 礼包介绍： §8送给小萌新的礼物'
+     - '§b| 礼包介绍： §8基础物资示例'
      - '§b| 礼包内含：'
      - '§8| 苹果 * 64'
      - '§8| 铁质套装 * 1'

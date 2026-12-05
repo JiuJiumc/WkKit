@@ -36,17 +36,6 @@ GUI:
    Menu-CustomModelId: 20003
    # 领取礼包后关闭GUI
    ClickClose: true
-NewComer:
-   # 是否开启新人礼包
-   Enable: false
-   # 将指定礼包设定为新人礼包
-   Kit: 'NCKit'
-   # 是否自动发放
-   Auto: true
-   # 发放方式(1:发送单个礼包 2：发送礼包内容)
-   Mode: 1
-   # 严格检测模式(如果开启则严格检测游戏数据,即使数据丢失玩过的玩家也不会发放。)
-   Strict: false
 KitCode:
    # CDK密钥(不要随意改动)
    Key: 'none'

@@ -14,17 +14,6 @@ public final class SessionListener implements Listener {
         try {TaskScheduler.runTaskAsynchronously(() -> {try {WkKit.getWkKit().backend().registerKnown(name);}catch(Exception ignored) {}});}catch(RuntimeException ignored) {}
         TaskScheduler.player(p,() -> WkKit.getWkKit().forPlayer(p,"join",() -> {
             var plugin=WkKit.getWkKit();var cfg=plugin.getKitConfig();var data=WkKit.getPlayerData();
-            Kit kit=Kit.getKit(cfg.getString("NewComer.Kit","NCKit"));
-            if(cfg.getBoolean("NewComer.Enable") && kit!=null && !data.contain_Kit(name,kit.getKitname()) && (!cfg.getBoolean("NewComer.Strict") || !p.hasPlayedBefore())) {
-                if(cfg.getBoolean("NewComer.Auto")) {
-                    if(cfg.getInt("NewComer.Mode",1)==2) {
-                        if(!cn.wekyjay.www.wkkit.tool.WKTool.hasSpace(p,kit)) {p.sendMessage("§e新手礼包背包空间不足，请空出空间后重新登录。");return;}
-                        var getter=new KitGetter();if(kit.getVault()!=null && kit.getVault()>0 && !getter.runVault(kit,p)) return;
-                        cn.wekyjay.www.wkkit.tool.WKTool.addItem(p,kit.getItemStacks());getter.runCommands(kit,p);getter.runMythicMobs(kit,p);
-                    } else data.setMailNum(name,kit.getKitname(),data.getMailKitNum(name,kit.getKitname())+1);
-                    data.setKitToFile(name,kit.getKitname(),"false",0);
-                } else data.setKitToFile(name,kit.getKitname(),"true",1);
-            }
             if(cfg.getBoolean("Setting.OnlineReminder") && data.contain_Mail(name)) p.sendMessage("§6啾啾礼包 §e邮箱有待领取礼包，输入 §f/kit mail §e查看。");
         }),40);
     }

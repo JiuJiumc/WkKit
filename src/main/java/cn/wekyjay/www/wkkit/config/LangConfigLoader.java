@@ -6,6 +6,8 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 
@@ -52,6 +54,10 @@ public class LangConfigLoader {
 				}
 			 }
 		 }
+        // New localization keys also work with existing language files, without rewriting custom messages.
+        try (var stream=WkKit.getWkKit().getResource("kits/Language/zh_CN.yml")) {
+            if(stream!=null && langConfig!=null) langConfig.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(stream,StandardCharsets.UTF_8)));
+        } catch(java.io.IOException e) {WkKit.getWkKit().getLogger().warning("语言默认配置读取失败");}
 	}
 	/**
 	 * 重载配置
@@ -68,7 +74,7 @@ public class LangConfigLoader {
 	}
 	
 	public static String getString(String path) {
-		if (langConfig == null) return "Lang missing: " + path;
+		if (langConfig == null) return "语言未加载：" + path;
 		if(LangConfigLoader.contains(path)) {
 			return ChatColor.translateAlternateColorCodes('&',langConfig.getString(path));
 		}

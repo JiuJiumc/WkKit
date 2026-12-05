@@ -1,6 +1,6 @@
 # JiuJiuTool：WkKit集成测试线
 
-版本：1.1.0-kits-test3。目标：Java 25 / Folia、Shiroha 26.2 API build 7。仅供本机测试；GUI经用户同意临时沿用原版。
+版本：1.1.0-kits-test4。目标：Java 25 / Folia、Shiroha 26.2 API build 7。仅供本机测试；GUI经用户同意临时沿用原版。
 
 ## 来源与范围
 
@@ -20,9 +20,9 @@ NBT-API 2.16.1的58份Java源码在libraries/nbt-source，遵守该目录MIT许�
 
 ## 功能与配置
 
-保留/hat、/suicide；礼包命令/kit（别名/wkkit、/wk、/kits、/礼包），支持创建/编辑/预览/菜单领取、邮箱、在线及离线补偿、全服/在线/分组批量发放、实体礼包、怪物掉落、次数/权限/延迟/Cron、首次等待、新人自动发放、物品/命令/Vault金币/MythicMobs、CDK生成/查询/核销/导出、PAPI、日志与SQLite/MySQL存储。
+保留/hat、/suicide；礼包命令/kit（别名/wkkit、/wk、/kits、/礼包），支持创建/编辑/预览/菜单领取、邮箱、在线及离线补偿、全服/在线/分组批量发放、实体礼包、怪物掉落、次数/权限/延迟/Cron、首次等待、物品/命令/Vault金币/MythicMobs、CDK生成/查询/核销/导出、PAPI、日志与SQLite/MySQL存储。
 
-根config.yml沿用原工具设置；礼包配置、Menus、Language在plugins/JiuJiuTool/kits。默认SQLite，新人自动发放关闭，防升级意外发奖。第一次启动将礼包YAML、玩家、邮箱与CDK兼容数据导入数据库；数据库随后是礼包定义与领取数据的权威来源。修改已有定义请用/kit edit，删除用/kit delete；单改已导入Kits/*.yml不会覆盖数据库。/kit reload重载菜单与语言，连接参数变更需完整重启。没有自动读取另一插件WkKit目录；既有独立服数据需停服核对后显式迁入，不覆盖未知数据。
+根config.yml沿用原工具设置；礼包配置、Menus、Language在plugins/JiuJiuTool/kits。默认SQLite；已移除新人自动发放，旧NewComer配置不再读取。第一次启动将礼包YAML、玩家、邮箱与CDK兼容数据导入数据库；数据库随后是礼包定义与领取数据的权威来源。修改已有定义请用/kit edit，删除用/kit delete；单改已导入Kits/*.yml不会覆盖数据库。/kit reload重载菜单与语言，连接参数变更需完整重启。没有自动读取另一插件WkKit目录；既有独立服数据需停服核对后显式迁入，不覆盖未知数据。
 
 /kit send <礼包ID> <玩家|@All|@Online|@Me> [1..10000] 发邮箱；@All为身份索引中已进服的玩家，@Online为当时在线快照；单次输入的礼包数量上限10000，每人每种邮箱最多60000。
 /kit give <礼包ID> <玩家|@Me> [1|2|3|4]：1物品内容，2物品+命令，3实体礼包，4物品+MM；离线或相应空间不足时按兼容规则入邮箱，2空间不足直接拒绝。

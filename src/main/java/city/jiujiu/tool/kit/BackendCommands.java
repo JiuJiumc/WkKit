@@ -118,7 +118,7 @@ public final class BackendCommands {
                     if(a[1].equalsIgnoreCase("send")) {
                         if(a.length<4 || !KitGroupManager.contains(a[2])) throw new IllegalArgumentException("/kit group send <存在的分组> <目标> [数量]");
                         send(sender,KitGroupManager.getGroupKits(a[2]),a[3],a.length>4 ? number(a[4],1,10000) : 1);
-                    } else if(a[1].equalsIgnoreCase("list")) tell(sender,"§a礼包分组："+String.join(", ",KitGroupManager.getGroups()));
+                    } else if(a[1].equalsIgnoreCase("list")) tell(sender,"§a礼包分组："+String.join("、",KitGroupManager.getGroups().stream().map(EditorText::group).toList()));
                     else maintenance(sender,() -> mutateGroup(sender,a));
                 }
                 case "transfer" -> async(sender,() -> {
@@ -208,7 +208,7 @@ public final class BackendCommands {
                         case "verify" -> {
                             if(a.length<3) throw new IllegalArgumentException("/kit cdk verify <兑换码>");
                             try(PreparedStatement p=c.prepareStatement("SELECT kits,date,status,mark FROM "+store.prefix()+"cdk WHERE cdk=?")) {
-                                p.setString(1,a[2]);try(ResultSet r=p.executeQuery()) { if(!r.next()) tell(sender,"§e兑换码不存在。");else tell(sender,"§a礼包="+r.getString(1)+"，批次="+r.getString(4)+"，状态="+r.getString(3)+"，生成="+r.getString(2)); }
+                                p.setString(1,a[2]);try(ResultSet r=p.executeQuery()) { if(!r.next()) tell(sender,"§e兑换码不存在。");else tell(sender,"§a礼包="+r.getString(1)+"，批次="+r.getString(4)+"，状态="+("Available".equalsIgnoreCase(r.getString(3)) ? "可兑换" : "已使用")+"，生成="+r.getString(2)); }
                             }
                         }
                         case "exchange" -> {
@@ -231,7 +231,7 @@ public final class BackendCommands {
                             }
                             tell(sender,"§a已导出 "+count+" 条：JiuJiuTool/kits/Export/"+output.getFileName());
                         }
-                        default -> throw new IllegalArgumentException("支持 create、verify、exchange、export");
+                        default -> throw new IllegalArgumentException("兑换码操作：create（生成）、verify（查询）、exchange（兑换）、export（导出）");
                     }
                 }
             } finally { cdkPending.remove(id); }
@@ -253,11 +253,11 @@ public final class BackendCommands {
             case "delete" -> {
                 if(!KitGroupManager.contains(name)) throw new IllegalArgumentException("分组不存在");
                 boolean contents=a.length>3 && a[3].equalsIgnoreCase("true");
-                if(!contents && name.equalsIgnoreCase("Default")) throw new IllegalArgumentException("Default组只能明确删除内容");
+                if(!contents && name.equalsIgnoreCase("Default")) throw new IllegalArgumentException("默认分组只能在明确确认删除组内礼包后删除");
                 if(!contents) {if(!KitGroupManager.contains("Default")) new KitGroupManager("Default");for(String kit:List.copyOf(KitGroupManager.getGroupKits(name))) KitGroupManager.toGroup(Kit.getKit(kit),"Default");}
                 cn.wekyjay.www.wkkit.mysql.KitDataStore.removeGroup(name);
             }
-            default -> throw new IllegalArgumentException("支持create/delete/move/list/send");
+            default -> throw new IllegalArgumentException("分组操作：create（创建）、delete（删除）、move（移动）、list（列表）、send（发放）");
         }
         ConfigManager.reloadKit();tell(sender,"§a分组操作完成。历史玩家记录保留。");
     }
