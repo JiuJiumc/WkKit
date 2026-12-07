@@ -87,7 +87,7 @@ public final class WkKit extends ToolPlugin {
             Runnable route=() -> {
                 if(reloading()) return;
                 if(backend.handle(sender,arguments)) return;
-                if(sender instanceof Player p) forPlayer(p,"command:"+arguments[0],execute); else execute.run();
+                if(sender instanceof Player p) forPlayer(p,arguments[0].equalsIgnoreCase("get") && arguments.length>=2 ? "claim:"+arguments[1] : "command:"+arguments[0],execute); else execute.run();
             };
             if (sender instanceof Player p) runForPlayer(p,route,1); else route.run();
             return true;

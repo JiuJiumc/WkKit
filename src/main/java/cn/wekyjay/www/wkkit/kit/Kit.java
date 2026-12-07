@@ -36,6 +36,10 @@ public class Kit {
     private volatile Integer vault;
     private volatile List<String> mythicMobs;
     private volatile boolean noRefreshFirst;
+    private volatile java.time.Instant claimUntil;
+    private volatile boolean auditIp;
+    public boolean claimExpired() { return city.jiujiu.tool.kit.ClaimWindow.expired(claimUntil,java.time.Instant.now()); }
+    public boolean auditIp() { return auditIp; }
     /**
      * 下次礼包刷新的时间
      */
@@ -100,6 +104,8 @@ public class Kit {
             commands = section.contains("Commands") ? section.getStringList("Commands") : new ArrayList<>();
             lore = section.contains("Lore") ? section.getStringList("Lore") : new ArrayList<>();
             drop = section.contains("Drop") ? section.getStringList("Drop") : new ArrayList<>();
+            claimUntil = city.jiujiu.tool.kit.ClaimWindow.parse(section.getString("ClaimUntil", ""));
+            auditIp = section.getBoolean("AuditIP", false);
             permission = section.contains("Permission") ? section.getString("Permission") : null;
             delay = section.contains("Delay") ? section.getInt("Delay") : 0;
             times = section.contains("Times") ? section.getInt("Times") : -1;
@@ -379,6 +385,7 @@ public class Kit {
 
     // 添加新的判断方法
     public boolean canReceive(String playerName) {
+        if (claimExpired()) return false;
         String data=WkKit.getPlayerData().getKitData(playerName,kitname);
         Integer remaining=WkKit.getPlayerData().getKitTime(playerName,kitname);
         if((remaining!=null && remaining==0) || (remaining==null && getTimes()!=null && getTimes()==0) || "false".equalsIgnoreCase(data)) return false;

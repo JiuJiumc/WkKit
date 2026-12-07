@@ -8,7 +8,7 @@ import java.util.*;
 
 /** Durable operation envelope: crash/unknown delivery is held for review, never replayed. */
 public final class OperationStore {
-    public record Prepared(String receipt,PlayerSnapshot.State state) {}
+    public record Prepared(String receipt,PlayerSnapshot.State state,String uuid,String ip,String requestedKit) {}
     private final String prefix;
     @FunctionalInterface public interface Connections {Connection open() throws SQLException;}
     private final Connections connections;
@@ -23,11 +23,18 @@ public final class OperationStore {
     public void initialize() throws SQLException {
         try(Connection c=connection(); Statement s=c.createStatement()) {
             s.executeUpdate("CREATE TABLE IF NOT EXISTS "+prefix+"tool_operations (player VARCHAR(50) PRIMARY KEY, receipt VARCHAR(36) NOT NULL, status VARCHAR(20) NOT NULL, started BIGINT NOT NULL, operation VARCHAR(120) NOT NULL)");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS "+prefix+"claim_audit (receipt VARCHAR(36) NOT NULL, kit VARCHAR(128) NOT NULL, uuid VARCHAR(36) NOT NULL, player VARCHAR(50) NOT NULL, ip VARCHAR(64) NOT NULL, created BIGINT NOT NULL, status VARCHAR(20) NOT NULL, PRIMARY KEY(receipt,kit))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS "+prefix+"tool_known_players (name VARCHAR(50) PRIMARY KEY)");
             if(c.getMetaData().getDatabaseProductName().toLowerCase(java.util.Locale.ROOT).contains("sqlite")) s.executeUpdate("CREATE INDEX IF NOT EXISTS "+prefix+"known_nocase ON "+prefix+"tool_known_players(name COLLATE NOCASE)");
         }
     }
     public Prepared prepare(String player,String operation) throws SQLException {
+        return prepare(player,operation,"", "unknown");
+    }
+    public Prepared prepare(String player,String operation,String uuid,String ip) throws SQLException {
+        String requested=operation.startsWith("claim:") ? operation.substring(6) : "";
+        var requestedDefinition=requested.isEmpty() ? null : cn.wekyjay.www.wkkit.kit.Kit.getKit(requested);
+        if(requestedDefinition==null||!requestedDefinition.auditIp()) requested="";
         String receipt=UUID.randomUUID().toString();
         try(Connection c=connection()) {
             c.setAutoCommit(false);
@@ -36,7 +43,17 @@ public final class OperationStore {
                     p.setString(1,player); p.setString(2,receipt); p.setLong(3,System.currentTimeMillis()); p.setString(4,operation.substring(0,Math.min(120,operation.length()))); p.executeUpdate();
                 }
                 var state=read(c,player);
-                c.commit(); return new Prepared(receipt,state);
+                if(!uuid.isEmpty()) {
+                    try(var p=c.prepareStatement("SELECT DISTINCT kit FROM "+prefix+"claim_audit WHERE uuid=? AND status IN ('claimed','attempt','review')")) {
+                        p.setString(1,uuid);p.setMaxRows(4096);
+                        try(var r=p.executeQuery()) {while(r.next()) {
+                            String key=r.getString(1);var definition=cn.wekyjay.www.wkkit.kit.Kit.getKit(key);
+                            if(definition!=null&&definition.auditIp()&&Integer.valueOf(1).equals(definition.getTimes())) state.claims.put(key,new PlayerSnapshot.Claim("false",0));
+                        }}
+                    }
+                }
+                if(!requested.isEmpty()) update(c,"INSERT INTO "+prefix+"claim_audit(receipt,kit,uuid,player,ip,created,status) VALUES(?,?,?,?,?,?,'attempt')",receipt,requested,uuid,player,ip,System.currentTimeMillis());
+                c.commit(); return new Prepared(receipt,state,uuid,ip,requested);
             } catch(Exception e) { c.rollback(); throw e; }
         }
     }
@@ -78,6 +95,16 @@ public final class OperationStore {
                         }
                         update(c,"DELETE FROM "+prefix+"maildata WHERE player=? AND kitname=? AND num=0",changes.player(),k);
                     }
+                }
+                if(!op.requestedKit().isEmpty()) update(c,"UPDATE "+prefix+"claim_audit SET status=? WHERE receipt=? AND kit=?",success ? "rejected" : "review",op.receipt(),op.requestedKit());
+                for(var e:changes.claims().entrySet()) {
+                    var definition=cn.wekyjay.www.wkkit.kit.Kit.getKit(e.getKey());
+                    if(definition==null||!definition.auditIp()||e.getValue()==null) continue;
+                    // Only a depleted one-time kit marks this UUID claimed. No automatic IP ban.
+                    if(e.getValue().times()!=0) continue;
+                    String status=success ? "claimed" : "review";
+                    int changed=update(c,"UPDATE "+prefix+"claim_audit SET status=? WHERE receipt=? AND kit=?",status,op.receipt(),e.getKey());
+                    if(changed==0) update(c,"INSERT INTO "+prefix+"claim_audit(receipt,kit,uuid,player,ip,created,status) VALUES(?,?,?,?,?,?,?)",op.receipt(),e.getKey(),op.uuid(),changes.player(),op.ip(),System.currentTimeMillis(),status);
                 }
                 if(success) update(c,"DELETE FROM "+prefix+"tool_operations WHERE player=? AND receipt=?",changes.player(),op.receipt());
                 else update(c,"UPDATE "+prefix+"tool_operations SET status='review' WHERE player=? AND receipt=?",changes.player(),op.receipt());

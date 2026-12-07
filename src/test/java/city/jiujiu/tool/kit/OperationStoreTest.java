@@ -76,4 +76,39 @@ class OperationStoreTest {
     for(int i=0;i<10000;i++) {var state=new PlayerSnapshot.State("Player"+i);snapshots.install(state);snapshots.setKitToFile(state.player,"kit","true",2);snapshots.remove(state.player,state);}
     assertEquals(0,snapshots.size());
  }
+ @Test void unresolvedAuditedClaimCannotBeBypassedByRename() throws Exception {
+    var y=new org.bukkit.configuration.file.YamlConfiguration();y.set("Times",1);y.set("AuditIP",true);
+    new cn.wekyjay.www.wkkit.kit.Kit("auditUnknown","Gift","CHEST",null,y);
+    try {
+      String uuid=UUID.randomUUID().toString();
+      var original=store.prepare("BeforeCrash","claim:auditUnknown",uuid,"127.0.0.1");
+      var renamed=store.prepare("AfterRename","claim:auditUnknown",uuid,"127.0.0.1");
+      assertEquals(0,renamed.state().claims.get("auditUnknown").times());
+      store.finish(renamed,renamed.state().changes(),true);
+      store.finish(original,original.state().changes(),false);
+      var again=store.prepare("AnotherRename","claim:auditUnknown",uuid,"127.0.0.1");
+      assertEquals(0,again.state().claims.get("auditUnknown").times());
+      store.finish(again,again.state().changes(),true);
+    } finally {cn.wekyjay.www.wkkit.kit.Kit.getKits().removeIf(k->k.getKitname().equals("auditUnknown"));}
+ }
+ @Test void auditedOnceOnlyClaimSurvivesRenameAndRejectionRetainsRetry() throws Exception {
+    var y=new org.bukkit.configuration.file.YamlConfiguration();y.set("Times",1);y.set("AuditIP",true);
+    new cn.wekyjay.www.wkkit.kit.Kit("auditOnce","Gift","CHEST",null,y);
+    try {
+      String uuid=UUID.randomUUID().toString();
+      var denied=store.prepare("Alice","claim:auditOnce",uuid,"127.0.0.1");
+      store.finish(denied,denied.state().changes(),true);
+      assertEquals(1,number("SELECT COUNT(*) FROM test_claim_audit WHERE status='rejected'"));
+      var op=store.prepare("Alice","claim:auditOnce",uuid,"127.0.0.1");
+      var data=new PlayerSnapshot();data.install(op.state());data.setKitToFile("Alice","auditOnce","false",0);
+      store.finish(op,op.state().changes(),true);
+      assertEquals(1,number("SELECT COUNT(*) FROM test_claim_audit WHERE status='claimed'"));
+      var renamed=store.prepare("Renamed","claim:auditOnce",uuid,"127.0.0.2");
+      assertEquals(0,renamed.state().claims.get("auditOnce").times());
+      store.finish(renamed,renamed.state().changes(),true);
+      var other=store.prepare("Bob","claim:auditOnce",UUID.randomUUID().toString(),"127.0.0.1");
+      assertFalse(other.state().claims.containsKey("auditOnce"));
+      store.finish(other,other.state().changes(),true);
+    } finally {cn.wekyjay.www.wkkit.kit.Kit.getKits().removeIf(k->k.getKitname().equals("auditOnce"));}
+ }
 }

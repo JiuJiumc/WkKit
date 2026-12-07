@@ -1,6 +1,8 @@
 # JiuJiuTool：WkKit集成测试线
 
-版本：1.1.0-kits-test4。目标：Java 25 / Folia、Shiroha 26.2 API build 7。仅供本机测试；GUI经用户同意临时沿用原版。
+版本：1.1.1-compensation-test1。目标：Java 25 / Folia、Shiroha 26.2 API build 7。仅供本机测试；礼包原有GUI沿用原版，补偿NPC使用JiuJiuMenu铜边对白。
+
+本次新增：礼包可选 `ClaimUntil`（含时区的ISO时间，到达即停止领取，空值不限）和 `AuditIP`（默认false）。开启审计的单次礼包以UUID补充核对已领状态，改名不能重复领取；领取请求记录IP供人工核查，不自动按IP拒绝或处罚。未决attempt/review也按已占用处理，避免崩溃后改名绕过；人工核对前不得清理或自动补发。已初始化数据库的服务器不会重新导入YAML；本次本地测试服已停服单独注册Maintenance20261208定义，不交付整库。
 
 ## 来源与范围
 

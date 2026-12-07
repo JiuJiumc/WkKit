@@ -23,6 +23,7 @@ public final class PlayerOperations {
     public synchronized void resume() {paused=false;}
     public synchronized void execute(Player player,String operation,Runnable work) {
         UUID id=player.getUniqueId(); String name=player.getName();
+        var address=player.getAddress(); String ip=address==null||address.getAddress()==null ? "unknown" : address.getAddress().getHostAddress();
         if(paused) {player.sendMessage("§e礼包配置维护中，请稍后重试。");return;}
         if(id.equals(executing.get())) { work.run(); return; }
         if(!pending.add(id)) { player.sendMessage("§e上一次礼包操作正在完成，请稍候。"); return; }
@@ -33,7 +34,7 @@ public final class PlayerOperations {
         try {
             TaskScheduler.runTaskAsynchronously(() -> {
                 OperationStore.Prepared op;
-                try { op=store.prepare(name,operation); }
+                try { op=store.prepare(name,operation,id.toString(),ip); }
                 catch(Exception e) {
                     TaskScheduler.player(player,() -> player.sendMessage("§c礼包操作未开始：服务繁忙或有未决领取，请管理员核查 /kit pending。"),1);
                     if(warned.asMap().putIfAbsent(name,true)==null) WkKit.getWkKit().getLogger().log(Level.WARNING,"礼包操作未开始: "+name,e); release.run(); return;

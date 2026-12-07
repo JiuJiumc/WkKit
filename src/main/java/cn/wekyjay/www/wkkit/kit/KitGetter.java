@@ -32,7 +32,8 @@ public class KitGetter{
 	 * 领取礼包
 	 */
 	public boolean getKit(Kit kit,Player p, String menuname) {
-		// 回调事件
+		if (kit.claimExpired()) { p.sendMessage("§e这批维护补偿已经结束领取啦，感谢你的耐心等待喵！"); return false; }
+        // 回调事件
 		PlayersReceiveKitEvent event = new PlayersReceiveKitEvent(p, kit, menuname, ReceiveType.GET);
 		if (menuname != null) event = new PlayersReceiveKitEvent(p, kit, menuname, ReceiveType.MENU);
 		Bukkit.getPluginManager().callEvent(event);
@@ -64,9 +65,9 @@ public class KitGetter{
 		if(kit.isNoRefreshFirst()) {if(!this.runNoRefreshFirst(kit, p)) {return false;}}
 		if(kit.getPermission() != null) {if(!this.runPermission(kit, p)) {return false;}}
                 if(kit.getItemStacks() != null) {if(!this.runItem(kit, p)) {return false;}}
+		if (kit.claimExpired()) { p.sendMessage("§e这批维护补偿已经结束领取啦！"); return false; }
                 if(kit.getVault() != null && kit.getVault() > 0) {if(!this.runVault(kit,p)){return false;}}
-
-		// 以下代码可以安全执行
+        // 以下代码可以安全执行
 		this.getSuccess(kit, p);
 		if(kit.getCommands() != null) { this.runCommands(kit, p);}
 		if(kit.getMythicMobs() != null) {this.runMythicMobs(kit,p);}
