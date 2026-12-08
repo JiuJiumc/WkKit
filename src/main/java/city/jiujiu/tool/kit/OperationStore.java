@@ -9,6 +9,9 @@ import java.util.*;
 /** Durable operation envelope: crash/unknown delivery is held for review, never replayed. */
 public final class OperationStore {
     public record Prepared(String receipt,PlayerSnapshot.State state,String uuid,String ip,String requestedKit) {}
+    public static final class PendingOperation extends SQLException {
+        private PendingOperation() { super("该玩家已有未决礼包操作"); }
+    }
     private final String prefix;
     @FunctionalInterface public interface Connections {Connection open() throws SQLException;}
     private final Connections connections;
@@ -37,10 +40,22 @@ public final class OperationStore {
         if(requestedDefinition==null||!requestedDefinition.auditIp()) requested="";
         String receipt=UUID.randomUUID().toString();
         try(Connection c=connection()) {
+            String database=c.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT);
+            boolean sqlite=database.contains("sqlite");
             c.setAutoCommit(false);
             try {
-                try(PreparedStatement p=c.prepareStatement("INSERT INTO "+prefix+"tool_operations (player,receipt,status,started,operation) VALUES (?,?,'prepared',?,?)")) {
-                    p.setString(1,player); p.setString(2,receipt); p.setLong(3,System.currentTimeMillis()); p.setString(4,operation.substring(0,Math.min(120,operation.length()))); p.executeUpdate();
+                String insert="INSERT INTO "+prefix+"tool_operations (player,receipt,status,started,operation) VALUES (?,?,'prepared',?,?)";
+                try(PreparedStatement p=c.prepareStatement(insert+(sqlite ? " ON CONFLICT(player) DO NOTHING" : ""))) {
+                    p.setString(1,player); p.setString(2,receipt); p.setLong(3,System.currentTimeMillis()); p.setString(4,operation.substring(0,Math.min(120,operation.length())));
+                    int inserted;
+                    try { inserted=p.executeUpdate(); }
+                    catch(SQLException e) {
+                        // The operations table has only one unique key: player.
+                        if(database.equals("mysql")&&e.getErrorCode()==1062&&"23000".equals(e.getSQLState())) throw new PendingOperation();
+                        throw e;
+                    }
+                    if(sqlite&&inserted==0) throw new PendingOperation();
+                    if(inserted!=1) throw new SQLException("未能写入礼包操作凭据");
                 }
                 var state=read(c,player);
                 if(!uuid.isEmpty()) {

@@ -30,8 +30,34 @@ class OperationStoreTest {
  }
  @Test void failureAndRestartNeverAutomaticallyReissue() throws Exception {
     var op=store.prepare("Alice","get");store.finish(op,new PlayerSnapshot.Changes("Alice",Map.of("kit",new PlayerSnapshot.Claim("false",0)),Map.of()),false);
-    var reopened=new OperationStore("test_",() -> DriverManager.getConnection(url));assertEquals(1,reopened.pending().size());assertThrows(SQLException.class,() -> reopened.prepare("Alice","retry"));
+    var reopened=new OperationStore("test_",() -> DriverManager.getConnection(url));assertEquals(1,reopened.pending().size());assertThrows(OperationStore.PendingOperation.class,() -> reopened.prepare("Alice","retry"));
+    assertEquals(List.of("Alice | "+op.receipt()+" | review | get"),reopened.pending());
     assertFalse(reopened.resolve("Alice",UUID.randomUUID().toString()));assertTrue(reopened.resolve("Alice",op.receipt()));assertEquals(0,number("SELECT time FROM test_player"));
+ }
+ @Test void concurrentPrepareDoesNotReplaceExistingReceipt() throws Exception {
+    var start=new CountDownLatch(1);
+    Callable<OperationStore.Prepared> begin=() -> {
+      start.await();
+      try {return store.prepare("Alice","claim");}
+      catch(OperationStore.PendingOperation blocked) {return null;}
+    };
+    try(var pool=Executors.newFixedThreadPool(2)) {
+      var a=pool.submit(begin);var b=pool.submit(begin);start.countDown();
+      var first=a.get(5,TimeUnit.SECONDS);var second=b.get(5,TimeUnit.SECONDS);
+      assertTrue((first==null)!=(second==null));
+      var winner=first!=null ? first : second;
+      assertEquals(List.of("Alice | "+winner.receipt()+" | prepared | claim"),store.pending());
+      store.finish(winner,winner.state().changes(),true);
+      assertTrue(store.pending().isEmpty());
+      assertNotEquals(winner.receipt(),store.prepare("Alice","retry").receipt());
+    }
+ }
+ @Test void unrelatedDatabaseErrorIsNotReportedAsPending() throws Exception {
+    sql("CREATE TRIGGER reject_insert BEFORE INSERT ON test_tool_operations BEGIN SELECT RAISE(ABORT, 'test trigger failure'); END");
+    var error=assertThrows(SQLException.class,() -> store.prepare("Alice","claim"));
+    assertFalse(error instanceof OperationStore.PendingOperation);
+    assertTrue(error.getMessage().contains("test trigger failure"));
+    assertTrue(store.pending().isEmpty());
  }
  @Test void concurrentDoubleFinishCommitsOnlyOnce() throws Exception {
     sql("INSERT INTO test_maildata VALUES ('Alice','kit',10)");var op=store.prepare("Alice","mail");var delta=new PlayerSnapshot.Changes("Alice",Map.of(),Map.of("kit",-3));

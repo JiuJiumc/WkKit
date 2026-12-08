@@ -35,9 +35,17 @@ public final class PlayerOperations {
             TaskScheduler.runTaskAsynchronously(() -> {
                 OperationStore.Prepared op;
                 try { op=store.prepare(name,operation,id.toString(),ip); }
+                catch(OperationStore.PendingOperation e) {
+                    try { TaskScheduler.player(player,() -> player.sendMessage("§e上一次礼包操作尚未确认，请联系管理员核查后再领取。"),1); }
+                    finally { release.run(); }
+                    return;
+                }
                 catch(Exception e) {
-                    TaskScheduler.player(player,() -> player.sendMessage("§c礼包操作未开始：服务繁忙或有未决领取，请管理员核查 /kit pending。"),1);
-                    if(warned.asMap().putIfAbsent(name,true)==null) WkKit.getWkKit().getLogger().log(Level.WARNING,"礼包操作未开始: "+name,e); release.run(); return;
+                    try {
+                        if(warned.asMap().putIfAbsent(name,true)==null) WkKit.getWkKit().getLogger().log(Level.WARNING,"礼包操作未开始: "+name,e);
+                        TaskScheduler.player(player,() -> player.sendMessage("§c礼包服务暂时无法处理，请稍后重试。"),1);
+                    } finally { release.run(); }
+                    return;
                 }
                 Runnable retired=() -> finish(op,new PlayerSnapshot.Changes(name,Map.of(),Map.of()),true,release,finalized);
                 TaskScheduler.player(player,() -> {
